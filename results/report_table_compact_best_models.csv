@@ -1,0 +1,4 @@
+Dataset,Kernel,Test Accuracy,Test F1,Support Vectors,Training Time (s)
+Breast Cancer Wisconsin,Linear,0.9825,0.986,31,0.0038
+Double Spiral,RBF tuned,1.0,1.0,116,0.0064
+XOR,Polynomial d=2,0.9,0.878,118,0.0041

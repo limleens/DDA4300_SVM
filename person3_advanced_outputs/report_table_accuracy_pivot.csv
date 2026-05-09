@@ -1,0 +1,4 @@
+Dataset,Cauchy,Chi-square,Laplacian,Linear,Polynomial d=2,RBF,RBF tuned,Rational Quadratic,Sigmoid
+Breast Cancer Wisconsin,0.9649,0.9708,0.6257,0.9825,0.8363,0.9766,0.6257,0.9766,0.9357
+Double Spiral,0.9667,,0.9389,0.65,0.4111,0.65,1.0,0.6778,0.5056
+XOR,0.8733,,0.86,0.5667,0.9,0.8867,0.8533,0.88,0.5133

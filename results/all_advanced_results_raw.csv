@@ -1,0 +1,26 @@
+Dataset,Kernel,Test Accuracy,Evaluation Split,Test Precision,Test Recall,Test F1,Support Vectors,Training Time (s),Kernel Note
+XOR,Linear,0.5666666666666667,Held-out test set (30%),0.0,0.0,0.0,311,0.010489600004802924,Baseline straight boundary
+XOR,Polynomial d=2,0.9,Held-out test set (30%),0.9310344827586207,0.8307692307692308,0.8780487804878049,118,0.00412040000082925,Good for XOR-like interactions
+XOR,RBF,0.8866666666666667,Held-out test set (30%),0.9,0.8307692307692308,0.864,119,0.0030402999982470647,Standard flexible nonlinear kernel
+XOR,RBF tuned,0.8533333333333334,Held-out test set (30%),0.8412698412698413,0.8153846153846154,0.828125,164,0.004728699997940566,Tuned Gaussian kernel for complex nonlinear boundaries
+XOR,Sigmoid,0.5133333333333333,Held-out test set (30%),0.43333333333333335,0.4,0.416,224,0.0066823999950429425,Neural-network-like but often unstable
+XOR,Laplacian,0.86,Held-out test set (30%),0.8666666666666667,0.8,0.832,150,0.006134399998700246,RBF-like kernel using L1 distance
+XOR,Rational Quadratic,0.88,Held-out test set (30%),0.8983050847457628,0.8153846153846154,0.8548387096774194,120,0.025548000005073845,Multi-scale RBF-like kernel
+XOR,Cauchy,0.8733333333333333,Held-out test set (30%),0.896551724137931,0.8,0.8455284552845529,121,0.004032799995911773,Heavy-tailed RBF-like kernel
+Double Spiral,Linear,0.65,Held-out test set (30%),0.6363636363636364,0.7,0.6666666666666666,403,0.0072803000002750196,Baseline straight boundary
+Double Spiral,Polynomial d=2,0.4111111111111111,Held-out test set (30%),0.36666666666666664,0.24444444444444444,0.29333333333333333,409,0.006763400000636466,Good for XOR-like interactions
+Double Spiral,RBF,0.65,Held-out test set (30%),0.6901408450704225,0.5444444444444444,0.6086956521739131,352,0.009947099999408238,Standard flexible nonlinear kernel
+Double Spiral,RBF tuned,1.0,Held-out test set (30%),1.0,1.0,1.0,116,0.006377799996698741,Tuned Gaussian kernel for complex nonlinear boundaries
+Double Spiral,Sigmoid,0.5055555555555555,Held-out test set (30%),0.5061728395061729,0.45555555555555555,0.47953216374269003,242,0.008104199994704686,Neural-network-like but often unstable
+Double Spiral,Laplacian,0.9388888888888889,Held-out test set (30%),0.9438202247191011,0.9333333333333333,0.9385474860335196,260,0.01050530000065919,RBF-like kernel using L1 distance
+Double Spiral,Rational Quadratic,0.6777777777777778,Held-out test set (30%),0.7352941176470589,0.5555555555555556,0.6329113924050633,347,0.010887399999774061,Multi-scale RBF-like kernel
+Double Spiral,Cauchy,0.9666666666666667,Held-out test set (30%),0.9883720930232558,0.9444444444444444,0.9659090909090909,244,0.011619799995969515,Heavy-tailed RBF-like kernel
+Breast Cancer Wisconsin,Linear,0.9824561403508771,Held-out test set (30%),0.9814814814814815,0.9906542056074766,0.986046511627907,31,0.0037738999963039532,Baseline straight boundary
+Breast Cancer Wisconsin,Polynomial d=2,0.8362573099415205,Held-out test set (30%),0.8319327731092437,0.9252336448598131,0.8761061946902655,162,0.008694700001797173,Good for XOR-like interactions
+Breast Cancer Wisconsin,RBF,0.9766081871345029,Held-out test set (30%),0.9813084112149533,0.9813084112149533,0.9813084112149533,77,0.004032699995150324,Standard flexible nonlinear kernel
+Breast Cancer Wisconsin,RBF tuned,0.6257309941520468,Held-out test set (30%),0.6257309941520468,1.0,0.7697841726618705,398,0.011672299995552748,Tuned Gaussian kernel for complex nonlinear boundaries
+Breast Cancer Wisconsin,Sigmoid,0.935672514619883,Held-out test set (30%),0.9528301886792453,0.9439252336448598,0.9483568075117371,57,0.005144700000528246,Neural-network-like but often unstable
+Breast Cancer Wisconsin,Laplacian,0.6257309941520468,Held-out test set (30%),0.6257309941520468,1.0,0.7697841726618705,398,0.008832700004859362,RBF-like kernel using L1 distance
+Breast Cancer Wisconsin,Rational Quadratic,0.9766081871345029,Held-out test set (30%),0.9813084112149533,0.9813084112149533,0.9813084112149533,256,0.038103200000477955,Multi-scale RBF-like kernel
+Breast Cancer Wisconsin,Cauchy,0.9649122807017544,Held-out test set (30%),0.963302752293578,0.9813084112149533,0.9722222222222222,317,0.006619899999350309,Heavy-tailed RBF-like kernel
+Breast Cancer Wisconsin,Chi-square,0.9707602339181286,Held-out test set (30%),0.9811320754716981,0.9719626168224299,0.9765258215962441,61,0.01311369999893941,Useful for nonnegative histogram-like features

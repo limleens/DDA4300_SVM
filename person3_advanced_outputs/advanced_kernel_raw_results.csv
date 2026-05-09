@@ -1,0 +1,10 @@
+Dataset,Kernel,Test Accuracy,Evaluation Split,Test Precision,Test Recall,Test F1,Support Vectors,Training Time (s),Kernel Note
+Breast Cancer Wisconsin,Linear,0.9824561403508771,Held-out test set (30%),0.9814814814814815,0.9906542056074766,0.986046511627907,31,0.006373100004566368,Baseline straight boundary
+Breast Cancer Wisconsin,Polynomial d=2,0.8362573099415205,Held-out test set (30%),0.8319327731092437,0.9252336448598131,0.8761061946902655,162,0.0074105999956373125,Good for XOR-like interactions
+Breast Cancer Wisconsin,RBF,0.9766081871345029,Held-out test set (30%),0.9813084112149533,0.9813084112149533,0.9813084112149533,77,0.0037770000053569674,Standard flexible nonlinear kernel
+Breast Cancer Wisconsin,RBF tuned,0.6257309941520468,Held-out test set (30%),0.6257309941520468,1.0,0.7697841726618705,398,0.014222300000255927,Tuned Gaussian kernel for complex nonlinear boundaries
+Breast Cancer Wisconsin,Sigmoid,0.935672514619883,Held-out test set (30%),0.9528301886792453,0.9439252336448598,0.9483568075117371,57,0.003813600000285078,Neural-network-like but often unstable
+Breast Cancer Wisconsin,Laplacian,0.6257309941520468,Held-out test set (30%),0.6257309941520468,1.0,0.7697841726618705,398,0.011702199997671414,RBF-like kernel using L1 distance
+Breast Cancer Wisconsin,Rational Quadratic,0.9766081871345029,Held-out test set (30%),0.9813084112149533,0.9813084112149533,0.9813084112149533,256,0.009830099996179342,Multi-scale RBF-like kernel
+Breast Cancer Wisconsin,Cauchy,0.9649122807017544,Held-out test set (30%),0.963302752293578,0.9813084112149533,0.9722222222222222,317,0.008442099999228958,Heavy-tailed RBF-like kernel
+Breast Cancer Wisconsin,Chi-square,0.9707602339181286,Held-out test set (30%),0.9811320754716981,0.9719626168224299,0.9765258215962441,61,0.017544499998621177,Useful for nonnegative histogram-like features
