@@ -1,0 +1,2 @@
+Dataset,Best C,Best Gamma,Best Validation Accuracy,Best Validation F1,Final Test Accuracy,Final Test F1
+XOR,1000.0,0.01,0.9090909090909091,0.8888888888888888,0.8933333333333333,0.8688524590163934

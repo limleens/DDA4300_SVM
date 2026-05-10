@@ -1,0 +1,2 @@
+Dataset,Best C,Best Gamma,Best Validation Accuracy,Best Validation F1,Final Test Accuracy,Final Test F1
+Double Spiral,1000.0,10.0,0.9714285714285714,0.9719626168224299,0.9888888888888889,0.9888888888888889

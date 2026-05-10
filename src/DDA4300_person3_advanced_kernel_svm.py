@@ -69,6 +69,7 @@ from sklearn.metrics.pairwise import (
     chi2_kernel,
     cosine_similarity,
     euclidean_distances,
+    rbf_kernel,
 )
 from sklearn.model_selection import (
     train_test_split,
@@ -267,6 +268,53 @@ class KernelConfig:
     scaler: str = "standard"  # standard or minmax
     note: str = ""
 
+# ============================================================
+# Invalid / Non-PSD Kernel Functions
+# ============================================================
+
+def valid_rbf_precomputed(X: np.ndarray, Y: np.ndarray, gamma: float = 1.0) -> np.ndarray:
+    """
+    Valid PSD RBF kernel used as the baseline.
+    """
+    return rbf_kernel(X, Y, gamma=gamma)
+
+
+def shifted_rbf_invalid(X: np.ndarray, Y: np.ndarray, gamma: float = 1.0, shift: float = 1.2) -> np.ndarray:
+    """
+    Invalid kernel:
+        K_bad(x,z) = exp(-gamma ||x-z||^2) - shift
+
+    This can create negative entries and an indefinite Gram matrix.
+    """
+    return rbf_kernel(X, Y, gamma=gamma) - shift
+
+
+def negative_rbf_invalid(X: np.ndarray, Y: np.ndarray, gamma: float = 1.0) -> np.ndarray:
+    """
+    Invalid kernel:
+        K_bad(x,z) = -exp(-gamma ||x-z||^2)
+
+    This violates pointwise nonnegativity and usually gives a non-PSD Gram matrix.
+    """
+    return -rbf_kernel(X, Y, gamma=gamma)
+
+
+def gram_matrix_diagnostics(K: np.ndarray, tol: float = 1e-8) -> Dict:
+    """
+    Check whether the Gram matrix is symmetric and positive semidefinite.
+    """
+    K_sym = 0.5 * (K + K.T)
+    eigvals = np.linalg.eigvalsh(K_sym)
+
+    return {
+        "Min Kernel Entry": float(np.min(K)),
+        "Max Kernel Entry": float(np.max(K)),
+        "Symmetry Error": float(np.max(np.abs(K - K.T))),
+        "Min Eigenvalue": float(np.min(eigvals)),
+        "Negative Eigenvalues": int(np.sum(eigvals < -tol)),
+        "PSD?": bool(np.min(eigvals) >= -tol),
+        "Violates Nonnegativity?": bool(np.min(K) < -tol),
+    }
 
 def build_model(config: KernelConfig) -> Pipeline:
     """
@@ -411,6 +459,113 @@ def run_kernel_comparison(
 # ============================================================
 # 6. Visualization Functions
 # ============================================================
+def run_invalid_kernel_experiment(
+    dataset_name: str,
+    X: np.ndarray,
+    y: np.ndarray,
+    output_dir: str,
+    C: float = 10.0,
+    gamma: float = 10.0,
+) -> pd.DataFrame:
+    """
+    Compare a valid RBF kernel with deliberately invalid/non-PSD kernels.
+
+    We use SVC(kernel="precomputed") because we want to explicitly compute
+    the Gram matrix K and inspect its eigenvalues.
+    """
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=TEST_SIZE,
+        random_state=RANDOM_STATE,
+        stratify=y,
+    )
+
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+
+    kernel_list = [
+        (
+            "Valid RBF",
+            lambda A, B: valid_rbf_precomputed(A, B, gamma=gamma),
+            "Valid PSD baseline",
+        ),
+        (
+            "Shifted RBF: RBF - 1.2",
+            lambda A, B: shifted_rbf_invalid(A, B, gamma=gamma, shift=1.2),
+            "Can violate nonnegativity and PSD",
+        ),
+        (
+            "Negative RBF: -RBF",
+            lambda A, B: negative_rbf_invalid(A, B, gamma=gamma),
+            "Violates nonnegativity and PSD",
+        ),
+    ]
+
+    rows = []
+
+    for kernel_name, kernel_func, note in kernel_list:
+        K_train = kernel_func(X_train_scaled, X_train_scaled)
+        K_test = kernel_func(X_test_scaled, X_train_scaled)
+
+        diag = gram_matrix_diagnostics(K_train)
+
+        model = SVC(kernel="precomputed", C=C)
+
+        start = time.perf_counter()
+
+        try:
+            model.fit(K_train, y_train)
+            training_time = time.perf_counter() - start
+
+            y_pred = model.predict(K_test)
+
+            row = {
+                "Dataset": dataset_name,
+                "Kernel": kernel_name,
+                "C": C,
+                "Gamma": gamma,
+                "Status": "Solved",
+                "Test Accuracy": accuracy_score(y_test, y_pred),
+                "Test Precision": precision_score(y_test, y_pred, pos_label=1, zero_division=0),
+                "Test Recall": recall_score(y_test, y_pred, pos_label=1, zero_division=0),
+                "Test F1": f1_score(y_test, y_pred, pos_label=1, zero_division=0),
+                "Support Vectors": int(np.sum(model.n_support_)),
+                "Training Time (s)": training_time,
+                "Kernel Note": note,
+            }
+
+        except Exception as e:
+            training_time = time.perf_counter() - start
+
+            row = {
+                "Dataset": dataset_name,
+                "Kernel": kernel_name,
+                "C": C,
+                "Gamma": gamma,
+                "Status": f"Failed: {type(e).__name__}",
+                "Test Accuracy": np.nan,
+                "Test Precision": np.nan,
+                "Test Recall": np.nan,
+                "Test F1": np.nan,
+                "Support Vectors": np.nan,
+                "Training Time (s)": training_time,
+                "Kernel Note": note,
+            }
+
+        row.update(diag)
+        rows.append(row)
+
+    results = pd.DataFrame(rows)
+
+    save_path = os.path.join(
+        output_dir,
+        f"invalid_kernel_experiment_{safe_filename(dataset_name)}.csv",
+    )
+    results.to_csv(save_path, index=False)
+
+    return results
 
 def safe_filename(name: str) -> str:
     return (
@@ -558,13 +713,19 @@ def run_rbf_grid(
     X: np.ndarray,
     y: np.ndarray,
     output_dir: str,
-    C_values: List[float] = [0.1, 1, 10, 100],
-    gamma_values: List[float] = [0.05, 0.1, 0.5, 1, 5],
+    C_values: List[float] = [0.01, 0.1, 1, 10, 100, 1000],
+    gamma_values: List[float] = [0.01, 0.03, 0.1, 0.3, 1, 3, 10],
 ) -> pd.DataFrame:
     """
-    Run C-gamma sweep for RBF SVM and save a heatmap.
+    Run C-gamma sweep for RBF SVM and save a validation heatmap.
+
+    Important:
+    - Validation accuracy is used for choosing C and gamma.
+    - Test accuracy is computed only once after selecting the best pair.
     """
-    X_train, X_test, y_train, y_test = train_test_split(
+
+    # First split: keep the final test set untouched.
+    X_train_full, X_test, y_train_full, y_test = train_test_split(
         X,
         y,
         test_size=TEST_SIZE,
@@ -572,7 +733,17 @@ def run_rbf_grid(
         stratify=y,
     )
 
+    # Second split: validation set for hyperparameter tuning.
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_train_full,
+        y_train_full,
+        test_size=0.25,
+        random_state=RANDOM_STATE,
+        stratify=y_train_full,
+    )
+
     rows = []
+
     for C in C_values:
         for gamma in gamma_values:
             model = Pipeline([
@@ -585,7 +756,8 @@ def run_rbf_grid(
             training_time = time.perf_counter() - start
 
             train_acc = accuracy_score(y_train, model.predict(X_train))
-            test_acc = accuracy_score(y_test, model.predict(X_test))
+            val_acc = accuracy_score(y_val, model.predict(X_val))
+            val_f1 = f1_score(y_val, model.predict(X_val), pos_label=1, zero_division=0)
             n_support = int(np.sum(model.named_steps["svm"].n_support_))
 
             rows.append({
@@ -593,34 +765,92 @@ def run_rbf_grid(
                 "C": C,
                 "Gamma": gamma,
                 "Train Accuracy": train_acc,
-                "Test Accuracy": test_acc,
+                "Validation Accuracy": val_acc,
+                "Validation F1": val_f1,
                 "Support Vectors": n_support,
                 "Training Time (s)": training_time,
             })
 
     grid_df = pd.DataFrame(rows)
+
+    # Select best parameters using validation accuracy.
+    best_row = (
+        grid_df.sort_values(
+            ["Validation Accuracy", "Validation F1", "Support Vectors"],
+            ascending=[False, False, True],
+        )
+        .iloc[0]
+    )
+
+    best_C = best_row["C"]
+    best_gamma = best_row["Gamma"]
+
+    # Refit on full training data, then evaluate once on untouched test set.
+    final_model = Pipeline([
+        ("scaler", StandardScaler()),
+        ("svm", SVC(kernel="rbf", C=best_C, gamma=best_gamma)),
+    ])
+
+    final_model.fit(X_train_full, y_train_full)
+    final_test_acc = accuracy_score(y_test, final_model.predict(X_test))
+    final_test_f1 = f1_score(y_test, final_model.predict(X_test), pos_label=1, zero_division=0)
+
+    grid_df["Selected Best C"] = best_C
+    grid_df["Selected Best Gamma"] = best_gamma
+    grid_df["Final Test Accuracy After Selection"] = final_test_acc
+    grid_df["Final Test F1 After Selection"] = final_test_f1
+
     grid_path = os.path.join(output_dir, f"rbf_grid_{safe_filename(dataset_name)}.csv")
     grid_df.to_csv(grid_path, index=False)
 
-    pivot = grid_df.pivot(index="C", columns="Gamma", values="Test Accuracy")
+    # Plot validation accuracy, not test accuracy.
+    pivot = grid_df.pivot(index="C", columns="Gamma", values="Validation Accuracy")
 
-    plt.figure(figsize=(8.5, 5.5))
-    plt.imshow(pivot.values, aspect="auto", origin="lower")
-    plt.colorbar(label="Held-out Test Accuracy")
+    plt.figure(figsize=(9, 5.8))
+    plt.imshow(pivot.values, aspect="auto", origin="lower", vmin=0.0, vmax=1.0)
+    plt.colorbar(label="Validation Accuracy")
+
     plt.xticks(range(len(pivot.columns)), pivot.columns)
     plt.yticks(range(len(pivot.index)), pivot.index)
+
     plt.xlabel("Gamma")
     plt.ylabel("C")
-    plt.title(f"RBF Hyperparameter Heatmap: {dataset_name}")
+    plt.title(f"RBF Hyperparameter Validation Heatmap: {dataset_name}")
 
     for i in range(pivot.shape[0]):
         for j in range(pivot.shape[1]):
-            plt.text(j, i, f"{pivot.values[i, j]:.2f}", ha="center", va="center", fontsize=8)
+            value = pivot.values[i, j]
+            text_color = "white" if value < 0.6 else "black"
+            plt.text(
+                j,
+                i,
+                f"{value:.2f}",
+                ha="center",
+                va="center",
+                fontsize=8,
+                color=text_color,
+            )
 
     plt.tight_layout()
     heatmap_path = os.path.join(output_dir, f"rbf_heatmap_{safe_filename(dataset_name)}.png")
     plt.savefig(heatmap_path, dpi=300, bbox_inches="tight")
     plt.close()
+
+    # Save the selected best result separately for easy report writing.
+    best_summary = pd.DataFrame([{
+        "Dataset": dataset_name,
+        "Best C": best_C,
+        "Best Gamma": best_gamma,
+        "Best Validation Accuracy": best_row["Validation Accuracy"],
+        "Best Validation F1": best_row["Validation F1"],
+        "Final Test Accuracy": final_test_acc,
+        "Final Test F1": final_test_f1,
+    }])
+
+    best_summary.to_csv(
+        os.path.join(output_dir, f"rbf_best_params_{safe_filename(dataset_name)}.csv"),
+        index=False,
+    )
 
     return grid_df
 
@@ -750,6 +980,39 @@ def main() -> None:
         os.path.join(OUTPUT_DIR, "rbf_grid_all_nonlinear_datasets.csv"),
         index=False,
     )
+    # --------------------------------------------------------
+    # A2. Invalid / Non-PSD kernel experiment
+    # --------------------------------------------------------
+    X_spiral, y_spiral = nonlinear_datasets["Double Spiral"]
+
+    invalid_kernel_results = run_invalid_kernel_experiment(
+        dataset_name="Double Spiral",
+        X=X_spiral,
+        y=y_spiral,
+        output_dir=OUTPUT_DIR,
+        C=10.0,
+        gamma=10.0,
+    )
+
+    invalid_kernel_results.to_csv(
+        os.path.join(OUTPUT_DIR, "invalid_kernel_results.csv"),
+        index=False,
+    )
+
+    print("\n===== Invalid / Non-PSD Kernel Experiment =====")
+    print(invalid_kernel_results[
+        [
+            "Kernel",
+            "Status",
+            "Min Kernel Entry",
+            "Min Eigenvalue",
+            "Negative Eigenvalues",
+            "PSD?",
+            "Violates Nonnegativity?",
+            "Test Accuracy",
+            "Test F1",
+        ]
+    ].to_string(index=False))
 
     # --------------------------------------------------------
     # B. Real-world dataset: Breast Cancer Wisconsin
