@@ -1,0 +1,520 @@
+# ============================================================
+# PERSON 2 - EXPERIMENT 1 & 2
+# SVM Variant Analysis
+# ============================================================
+
+import time
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.model_selection import train_test_split
+
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score
+)
+
+# ============================================================
+# IMPORT DATASETS FROM PERSON 1
+# ============================================================
+
+from person1_data_pipeline_updated import (
+    generate_linear_separable_data,
+    generate_noisy_linear_dataset
+)
+
+# ============================================================
+# GLOBAL SETTINGS
+# ============================================================
+
+RANDOM_STATE = 42
+TEST_SIZE = 0.30
+
+C_VALUES = [0.01, 0.1, 1, 10, 100]
+
+# ============================================================
+# TRAIN / TEST SPLIT
+# ============================================================
+
+def split_data(X, y):
+
+    return train_test_split(
+        X,
+        y,
+        test_size=TEST_SIZE,
+        random_state=RANDOM_STATE,
+        stratify=y
+    )
+
+# ============================================================
+# TRAIN HARD-MARGIN SVM
+# ============================================================
+
+def train_hard_margin_svm(X_train, y_train):
+
+    """
+    Approximate hard-margin SVM using very large C.
+    """
+
+    model = Pipeline([
+        ("scaler", StandardScaler()),
+        ("svm", SVC(
+            kernel="linear",
+            C=10000
+        ))
+    ])
+
+    start_time = time.time()
+
+    model.fit(X_train, y_train)
+
+    training_time = time.time() - start_time
+
+    return model, training_time
+
+# ============================================================
+# TRAIN SOFT-MARGIN SVM
+# ============================================================
+
+def train_soft_margin_svm(X_train, y_train, C):
+
+    model = Pipeline([
+        ("scaler", StandardScaler()),
+        ("svm", SVC(
+            kernel="linear",
+            C=C
+        ))
+    ])
+
+    start_time = time.time()
+
+    model.fit(X_train, y_train)
+
+    training_time = time.time() - start_time
+
+    return model, training_time
+
+# ============================================================
+# COMPUTE MARGIN WIDTH
+# ============================================================
+
+def compute_margin_width(model):
+
+    """
+    Margin width:
+        2 / ||w||
+    """
+
+    svm = model.named_steps["svm"]
+
+    w = svm.coef_[0]
+
+    margin_width = 2 / np.linalg.norm(w)
+
+    return margin_width
+
+# ============================================================
+# EVALUATION
+# ============================================================
+
+def evaluate_model(model, X_train, X_test, y_train, y_test):
+
+    try:
+
+        # ============================================
+        # PREDICTIONS
+        # ============================================
+
+        y_train_pred = model.predict(X_train)
+        y_test_pred = model.predict(X_test)
+
+        # ============================================
+        # METRICS
+        # ============================================
+
+        train_accuracy = accuracy_score(
+            y_train,
+            y_train_pred
+        )
+
+        test_accuracy = accuracy_score(
+            y_test,
+            y_test_pred
+        )
+
+        precision = precision_score(
+            y_test,
+            y_test_pred,
+            pos_label=1,
+            zero_division=0
+        )
+
+        recall = recall_score(
+            y_test,
+            y_test_pred,
+            pos_label=1,
+            zero_division=0
+        )
+
+        svm = model.named_steps["svm"]
+
+        num_support_vectors = len(
+            svm.support_vectors_
+        )
+
+        margin_width = compute_margin_width(model)
+
+        return {
+            "Train Accuracy": train_accuracy,
+            "Test Accuracy": test_accuracy,
+            "Precision": precision,
+            "Recall": recall,
+            "Margin Width": margin_width,
+            "Num Support Vectors": num_support_vectors
+        }
+
+    except Exception as e:
+
+        print("\nEvaluation failed:")
+        print(e)
+
+        return {
+            "Train Accuracy": np.nan,
+            "Test Accuracy": np.nan,
+            "Precision": np.nan,
+            "Recall": np.nan,
+            "Margin Width": np.nan,
+            "Num Support Vectors": np.nan
+        }
+
+# ============================================================
+# DECISION BOUNDARY PLOT
+# ============================================================
+
+def plot_decision_boundary(model, X, y, title):
+
+    x_min, x_max = X[:, 0].min() - 1, X[:, 0].max() + 1
+    y_min, y_max = X[:, 1].min() - 1, X[:, 1].max() + 1
+
+    xx, yy = np.meshgrid(
+        np.linspace(x_min, x_max, 500),
+        np.linspace(y_min, y_max, 500)
+    )
+
+    grid = np.c_[xx.ravel(), yy.ravel()]
+
+    Z = model.predict(grid)
+    Z = Z.reshape(xx.shape)
+
+    plt.figure(figsize=(7, 6))
+
+    plt.contourf(xx, yy, Z, alpha=0.25)
+
+    plt.scatter(
+        X[:, 0],
+        X[:, 1],
+        c=y,
+        edgecolors="k"
+    )
+
+    # Highlight support vectors
+    svm = model.named_steps["svm"]
+
+    scaler = model.named_steps["scaler"]
+
+    support_vectors = scaler.inverse_transform(
+        svm.support_vectors_
+    )
+
+    plt.scatter(
+        support_vectors[:, 0],
+        support_vectors[:, 1],
+        s=120,
+        facecolors="none",
+        edgecolors="red",
+        linewidths=2,
+        label="Support Vectors"
+    )
+
+    plt.title(title)
+
+    plt.xlabel("Feature 1")
+    plt.ylabel("Feature 2")
+
+    plt.legend()
+
+    plt.tight_layout()
+
+    plt.show()
+
+# ============================================================
+# PLOT C VS METRICS
+# ============================================================
+
+def plot_metric_vs_c(results_df, dataset_name, metric_name):
+
+    dataset_results = results_df[
+        results_df["Dataset"] == dataset_name
+    ].copy()
+
+    # Convert hard-margin row into very large C
+    dataset_results.loc[
+        dataset_results["Model"] == "Hard Margin",
+        "C"
+    ] = 10000
+
+    # Convert C column to numeric
+    dataset_results["C"] = pd.to_numeric(
+        dataset_results["C"]
+    )
+
+    # Sort by C
+    dataset_results = dataset_results.sort_values("C")
+
+    plt.figure(figsize=(7, 5))
+
+    # Plot ALL models together
+    plt.plot(
+        dataset_results["C"],
+        dataset_results[metric_name],
+        marker="o"
+    )
+
+    plt.xscale("log")
+
+    plt.xlabel("C Value (log scale)")
+    plt.ylabel(metric_name)
+
+    plt.title(f"{metric_name} vs C ({dataset_name})")
+
+    plt.grid(True)
+
+    plt.tight_layout()
+
+    plt.show()
+# ============================================================
+# RUN EXPERIMENT
+# ============================================================
+
+def run_experiment(dataset_name, X, y):
+
+    X_train, X_test, y_train, y_test = split_data(X, y)
+
+    results = []
+
+    trained_models = {}
+
+    # ========================================================
+    # HARD-MARGIN SVM
+    # ========================================================
+
+    hard_model, hard_time = train_hard_margin_svm(
+        X_train,
+        y_train
+    )
+
+    hard_metrics = evaluate_model(
+        hard_model,
+        X_train,
+        X_test,
+        y_train,
+        y_test
+    )
+
+    results.append({
+        "Dataset": dataset_name,
+        "Model": "Hard Margin Approximation",
+        "C": "10000",
+        "Train Accuracy": hard_metrics["Train Accuracy"],
+        "Test Accuracy": hard_metrics["Test Accuracy"],
+        "Precision": hard_metrics["Precision"],
+        "Recall": hard_metrics["Recall"],
+        "Margin Width": hard_metrics["Margin Width"],
+        "Training Time": hard_time,
+        "Num Support Vectors": hard_metrics["Num Support Vectors"]
+    })
+
+    trained_models[(dataset_name, "Hard Margin Approximation")] = hard_model
+
+    # ========================================================
+    # SOFT-MARGIN SVM
+    # ========================================================
+
+    for C in C_VALUES:
+
+        soft_model, soft_time = train_soft_margin_svm(
+            X_train,
+            y_train,
+            C
+        )
+
+        soft_metrics = evaluate_model(
+            soft_model,
+            X_train,
+            X_test,
+            y_train,
+            y_test
+        )
+
+        results.append({
+            "Dataset": dataset_name,
+            "Model": "Soft Margin",
+            "C": C,
+            "Train Accuracy": soft_metrics["Train Accuracy"],
+            "Test Accuracy": soft_metrics["Test Accuracy"],
+            "Precision": soft_metrics["Precision"],
+            "Recall": soft_metrics["Recall"],
+            "Margin Width": soft_metrics["Margin Width"],
+            "Training Time": soft_time,
+            "Num Support Vectors": soft_metrics["Num Support Vectors"]
+        })
+
+        trained_models[(dataset_name, C)] = soft_model
+
+    return pd.DataFrame(results), trained_models
+
+# ============================================================
+# MAIN PROGRAM
+# ============================================================
+
+if __name__ == "__main__":
+
+    # ========================================================
+    # EXPERIMENT 1
+    # Linear Separable Dataset
+    # ========================================================
+
+    X_linear, y_linear = generate_linear_separable_data()
+
+    linear_results, linear_models = run_experiment(
+        "Linear Separable",
+        X_linear,
+        y_linear
+    )
+
+    # ========================================================
+    # EXPERIMENT 2
+    # Noisy Linear Dataset
+    # ========================================================
+
+    X_noisy, y_noisy = generate_noisy_linear_dataset()
+
+    noisy_results, noisy_models = run_experiment(
+        "Noisy Linear",
+        X_noisy,
+        y_noisy
+    )
+
+    # ========================================================
+    # COMBINE RESULTS
+    # ========================================================
+
+    all_results = pd.concat([
+        linear_results,
+        noisy_results
+    ])
+
+    print("\n===== FINAL RESULTS =====\n")
+
+    print(noisy_results)
+
+    # Save results
+    all_results.to_csv(
+        "person2_experiment_results.csv",
+        index=False
+    )
+
+    # ========================================================
+    # PLOT DECISION BOUNDARIES
+    # ========================================================
+
+    plot_decision_boundary(
+        linear_models[("Linear Separable", "Hard Margin Approximation")],
+        X_linear,
+        y_linear,
+        "Hard-Margin Approximation SVM on Linear Dataset"
+    )
+
+    plot_decision_boundary(
+        linear_models[("Linear Separable", 0.01 )],
+        X_linear,
+        y_linear,
+        "Soft-Margin SVM (C=0.01) on Linear Dataset"
+    )
+
+    plot_decision_boundary(
+        linear_models[("Linear Separable", 0.1)],
+        X_linear,
+        y_linear,
+        "Soft-Margin SVM (C=0.1) on Linear Dataset"
+    )
+
+    plot_decision_boundary(
+        linear_models[("Linear Separable", 1)],
+        X_linear,
+        y_linear,
+        "Soft-Margin SVM (C=1) on Linear Dataset"
+    )
+
+    plot_decision_boundary(
+        noisy_models[("Noisy Linear", "Hard Margin Approximation")],
+        X_noisy,
+        y_noisy,
+        "Hard-Margin Approximation SVM on Noisy Dataset"
+    )
+
+    plot_decision_boundary(
+        noisy_models[("Noisy Linear", 0.01)],
+        X_noisy,
+        y_noisy,
+        "Soft-Margin SVM (C=0.01) on Noisy Dataset"
+    )
+
+    plot_decision_boundary(
+        noisy_models[("Noisy Linear", 1)],
+        X_noisy,
+        y_noisy,
+        "Soft-Margin SVM (C=1) on Noisy Dataset"
+    )
+
+    plot_decision_boundary(
+        noisy_models[("Noisy Linear", 100)],
+        X_noisy,
+        y_noisy,
+        "Soft-Margin SVM (C=100) on Noisy Dataset"
+    )
+
+    # ========================================================
+    # PLOT METRICS VS C
+    # ========================================================
+
+    plot_metric_vs_c(
+        all_results,
+        "Noisy Linear",
+        "Test Accuracy"
+    )
+
+    plot_metric_vs_c(
+        all_results,
+        "Noisy Linear",
+        "Num Support Vectors"
+    )
+
+    plot_metric_vs_c(
+        all_results,
+        "Noisy Linear",
+        "Margin Width"
+    )
+
+    plot_metric_vs_c(
+        all_results,
+        "Noisy Linear",
+        "Training Time"
+    )
+
+    print("\nResults saved successfully.")
