@@ -942,7 +942,16 @@ def main() -> None:
     )
 
     # Decision boundary + 3D surface for selected impressive models.
-    selected_kernels_for_plots = ["Linear", "RBF tuned", "Laplacian"]
+    selected_kernels_for_plots = [
+        "Linear",
+        "Polynomial d=2",
+        "RBF",
+        "RBF tuned",
+        "Sigmoid",
+        "Laplacian",
+        "Rational Quadratic",
+        "Cauchy",
+    ]
     for dataset_name, (X, y) in nonlinear_datasets.items():
         for kernel_name in selected_kernels_for_plots:
             model = nonlinear_models[(dataset_name, kernel_name)]
